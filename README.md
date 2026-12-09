@@ -1,5 +1,18 @@
 # github-publish
 
+> **Rust 版是唯一维护线。** 四类动作都在 `rust/` 里，编出 `ghpub` 一个二进制：`check` / `publish` / `scan-traces` / `issue`。
+> 旧的 `.ps1` / `.sh` 保留在仓库里只为「还没装二进制」的机器兜底，不再接收修改，行为也不再与新实现对齐。
+> 以后这个仓库的任何改动都只走 Rust。
+
+```powershell
+$env:CARGO_HOME='D:\Programs\RustDev\cargo'; $env:RUSTUP_HOME='D:\Programs\RustDev\rustup'
+cargo build --release --manifest-path rust\Cargo.toml     # 产物 ghpub.exe
+& 'F:\RustTargets\release\ghpub.exe' check --repo D:\work\screenshot-tool
+```
+
+实现结构：`tool.rs`（git/gh 调用 + 五行契约）、`gates.rs`（脱敏 + 痕迹扫描）、`check.rs`、`publish.rs`、`issue.rs`。
+单测覆盖脱敏命中与漏判、痕迹分类、占位符豁免、手机号边界、CI 只认本次提交的 headSha。
+
 一个把「碰 GitHub 的动作」收进固定通道的 skill：先分类、再门禁、最后推送并校验，避免「一条 `git push` 直接跑」把脱敏、远端比对、推送后核对整段跳过。
 
 ## 它解决什么

@@ -33,16 +33,31 @@ description: 只要动作会落在这个 GitHub 账号或它的远端仓库上�
 
 这个念头出现时恰恰是必须进来的时候：门禁（脱敏 / 痕迹）、远端比对、推送后校验都在这里，命令越简单越容易把它们整段跳过。**复杂不复杂不是判据，碰不碰 GitHub 才是。**
 
+## 〇之二、入口已切到 Rust（`ghpub`）
+
+Rust 实现是本 skill 的唯一维护线，四类动作都在一个二进制里，参数名与旧的 `-Repo` / `-Message` 一一对应：
+
+| 动作 | 旧入口（已归档，不再改） | 现在用 |
+|---|---|---|
+| R 只读核查 | `scripts/check.ps1` | `ghpub check --repo <repo>` |
+| B 增量同步 | `scripts/publish.ps1` | `ghpub publish --repo <repo> --message "..."` |
+| 痕迹扫描 | `scripts/scan-traces.ps1` | `ghpub scan-traces <repo>` |
+| I 提 issue | `scripts/issue.ps1` / `issue.sh` | `ghpub issue --repo <repo> --title "..." --body-file <f>` |
+
+`ghpub.exe` 由 `rust/` 构建（`cargo build --release`），本机在 `F:\RustTargets\release\ghpub.exe`。
+旧 `.ps1` / `.sh` 只在「这台机器还没装 Rust 二进制」时当兜底：**它们不再接收修改，行为也不再对齐**。
+Posix 端要跑 Rust 版得自行交叉编译（`cargo build --release --target x86_64-unknown-linux-gnu`）；在编出来之前，`.sh` 仍是那边唯一的可用入口。
+
 ## 一、先分类，再动手（唯一入口表）
 
 | 类别 | 归到这一类的情形 | 怎么做 | 一次能做什么 | 需用户确认 |
 |---|---|---|---|---|
-| **R 只读核查** | 看 CI 结果、看 Pages 是否上线、看远端 HEAD 与本地差多少、看 PR/Release、判断"到底推上去没有" | §三 / `scripts/check.ps1` | 只读，可反复跑 | 不需要 |
+| **R 只读核查** | 看 CI 结果、看 Pages 是否上线、看远端 HEAD 与本地差多少、看 PR/Release、判断"到底推上去没有" | §三 / `ghpub check` | 只读，可反复跑 | 不需要 |
 | **A 首次建仓与首次发布** | 远端还没有这个仓库、或要把一个本地项目第一次公开 | §四 手工步骤 | 建仓 + 首推（Pages/topics 可并在同一次确认里做） | **必须**：仓库名、公开/私有、一句话描述 |
-| **B 增量同步** | 仓库已存在、本地有改动要推 | §五 / `scripts/publish.ps1` | 门禁 → 提交 → 推送 → 校验 | 不需要（变更完成后立即推是既定偏好） |
+| **B 增量同步** | 仓库已存在、本地有改动要推 | §五 / `ghpub publish` | 门禁 → 提交 → 推送 → 校验 | 不需要（变更完成后立即推是既定偏好） |
 | **C 发布面变更** | 开/改 Pages 源、改 topics、发 Release、改可见性或协作者 | §六 手工步骤 | **一次只改一项** | **逐项确认** |
 | **D 分支与 PR** | 非 main 的改动、需要评审 | §七 | 建分支 / 推分支 / 建 PR | PR 标题正文要先看过 |
-| **I Issue 与对外发言** | 给任意仓库（含第三方）提 issue、回复 issue、发评论、补充复现信息 | §八 / `scripts/issue.ps1`、`scripts/issue.sh` | 一次一个 issue（正文先预演过） | **必须**：仓库、标题、正文脱敏结果 |
+| **I Issue 与对外发言** | 给任意仓库（含第三方）提 issue、回复 issue、发评论、补充复现信息 | §八 / `ghpub issue` | 一次一个 issue（正文先预演过） | **必须**：仓库、标题、正文脱敏结果 |
 | **E 排障** | 推送被拒、404、作者名不对、凭据失效 | §九 症状表 | 按症状处理 | 视动作而定 |
 
 **三条路由纪律**
@@ -73,10 +88,10 @@ description: 只要动作会落在这个 GitHub 账号或它的远端仓库上�
 ## 三、R 只读核查
 
 ```powershell
-& '<skill dir>\scripts\check.ps1' -Repo '<repo 绝对路径>'
+& 'F:\RustTargets\release\ghpub.exe' check --repo '<repo 绝对路径>'
 ```
 
-输出固定四行 `STATUS= / CLASS=R / SHA= / REMOTE=` 加一段明细（auth、本地/远端 SHA、dirty、ahead/behind、最近一次 CI 状态、Pages 构建状态）。手工等价：
+输出固定五行 `STATUS= / CLASS=r / SHA= / REMOTE= / NOTE=`，上面一段明细（auth、本地/远端 SHA、dirty、ahead/behind、最近一次 CI 状态、Pages 构建状态）。手工等价：
 
 ```powershell
 & 'C:\Program Files\GitHub CLI\gh.exe' auth status
@@ -104,21 +119,21 @@ git config user.email "<id>+<account>@users.noreply.github.com"
 
 ## 五、B 增量同步
 
-### B.1 标准路径（走脚本，别手拼命令）
+### B.1 标准路径（走 `ghpub`，别手拼命令）
 
 ```powershell
-& '<skill dir>\scripts\publish.ps1' -Repo '<repo>' -Message "<一句话，动词开头>"
+& 'F:\RustTargets\release\ghpub.exe' publish --repo '<repo>' --message "<一句话，动词开头>"
 # 多行说明写文件，别在命令行拼引号：
-& '<skill dir>\scripts\publish.ps1' -Repo '<repo>' -MessageFile "$env:TEMP\msg.txt"
-# 先预演：只跑五道门禁与远端比对，列出待提交内容，不暂存、不提交、不推送
-& '<skill dir>\scripts\publish.ps1' -Repo '<repo>' -DryRun
+& 'F:\RustTargets\release\ghpub.exe' publish --repo '<repo>' --message-file "$env:TEMP\msg.txt"
+# 先预演：只跑门禁与远端比对，列出待提交内容，不暂存、不提交、不推送
+& 'F:\RustTargets\release\ghpub.exe' publish --repo '<repo>' --dry-run
 # 推完等 CI：只认本次 commit 的 headSha，超时标 pending
-& '<skill dir>\scripts\publish.ps1' -Repo '<repo>' -Message "..." -WaitCi
+& 'F:\RustTargets\release\ghpub.exe' publish --repo '<repo>' --message "..." --wait-ci
 ```
 
-脚本内部顺序是固定的：**门禁（身份/脱敏/痕迹）→ fetch 比对 → add → commit → push（网络瞬断自动重试 1 次）→ `ls-remote` 校验 → 输出四行**。它不做建仓，也不碰发布面。
+内部顺序是固定的：**并发标记 → 身份 → 脱敏 → 痕迹 → fetch 比对 → add → commit → push（网络瞬断自动重试 1 次）→ `ls-remote` 校验 → 输出五行**。它不做建仓，也不碰发布面。
 
-`-DryRun` 不碰 index，所以预演之后工作树与原状一致；`-WaitCi` 默认等 120 秒（`-CiTimeoutSec` 可调），**只有 `headSha` 与本次提交一致的运行才算数**——推送刚发生时 gh 的"最新一次运行"往往还是上一次的结论，不能拿来充数。
+`--dry-run` 不碰 index，所以预演之后工作树与原状一致；`--wait-ci` 默认等 120 秒（`--ci-timeout` 可调），**只有 `headSha` 与本次提交一致的运行才算数**——推送刚发生时 gh 的"最新一次运行"往往还是上一次的结论，不能拿来充数。
 
 ### B.2 远端领先或分叉（必须先处理，不能硬推）
 
@@ -182,24 +197,17 @@ main 保护开着时，PR 是唯一入口，**不要**为了省事去关保护�
 
 **一句话**：issue 发出去就删不掉，所以顺序固定——先脱敏、再预演、最后才发；对外文字只用「能公开的最小信息」。
 
-### I.1 走脚本，别手拼 `gh issue create`
+### I.1 走 `ghpub issue`，别手拼 `gh issue create`
 
 ```powershell
-# Windows
-& '<skill dir>\scripts\issue.ps1' -Repo 'owner/repo' -TitleFile "$env:TEMP\issue-title.txt" -BodyFile "$env:TEMP\issue-body.md" -DryRun
-& '<skill dir>\scripts\issue.ps1' -Repo 'owner/repo' -TitleFile "$env:TEMP\issue-title.txt" -BodyFile "$env:TEMP\issue-body.md" -DenyList '公司名','客户名','项目名'
+& 'F:\RustTargets\release\ghpub.exe' issue --repo '<owner/repo>' --title "<一句话标题>" --body-file "$env:TEMP\issue-body.md" --dry-run
+& 'F:\RustTargets\release\ghpub.exe' issue --repo '<owner/repo>' --title "<一句话标题>" --body-file "$env:TEMP\issue-body.md" --deny-list '公司名' --deny-list '客户名'
 ```
 
-```bash
-# Termux / Linux / macOS：同一套语义
-scripts/issue.sh --repo owner/repo --title-file /tmp/issue-title.txt --body-file /tmp/issue-body.md --dry-run
-scripts/issue.sh --repo owner/repo --title-file /tmp/issue-title.txt --body-file /tmp/issue-body.md --deny-list '公司名,客户名'
-```
-
-脚本顺序固定：读标题正文 → 脱敏门禁 → 预演（`-DryRun` / `--dry-run` 只打印，不创建）→ `gh issue create --body-file` → 输出四行
+顺序固定：读标题正文 → 脱敏门禁（标题也扫）→ 预演（`--dry-run` 只打印，不创建）→ `gh issue create --body-file` → 输出四行
 `STATUS=ok|dry-run|blocked|failed` / `CLASS=issue` / `URL=<issue 地址>` / `NOTE=<标题或原因>`。
 
-`-DenyList` / `--deny-list` 用来挡脚本认不出的专有名词（公司、客户、项目、同事姓名）；**命中就 exit 2，不会自己删词**，必须由人改正文。
+`--deny-list` 用来挡脚本认不出的专有名词（公司、客户、项目、同事姓名）；**命中就 exit 2，不会自己删词**，必须由人改正文。`--force` 只在人工逐条确认过之后才用。
 
 三条补充（都会踩）：
 

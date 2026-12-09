@@ -1,0 +1,21 @@
+[package]
+name = "github-publish"
+version = "2.0.0"
+edition = "2021"
+license = "MIT"
+description = "GitHub 推送通道：R 只读核查 / B 增量同步 / I 对外发言 / 痕迹扫描"
+
+[[bin]]
+name = "ghpub"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+fancy-regex = "0.14"
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
