@@ -239,14 +239,15 @@ pub fn run(a: Args) {
     }
 
     if !has_staged && remote_state == "in-sync" {
-        Finish::ok(
+        // 幂等：没有改动、远端也一致，不伪造提交
+        Finish::new(
+            "nothing-to-push",
             "sync",
             &sha,
             "in-sync",
             "working tree clean and remote already matches HEAD",
         )
         .emit();
-        // 语义上这里应该是 nothing-to-push，单独发
     }
 
     // push：本机网络偶发 reset，重试一次
