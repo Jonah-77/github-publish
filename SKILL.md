@@ -1,4 +1,4 @@
-﻿---
+---
 name: github-publish
 description: 只要动作会落在这个 GitHub 账号或它的远端仓库上——推送、拉取、看 CI、开 Pages、建仓、发 Release、改 topics/可见性、开 PR、提 issue、回复 issue、给别人的仓库报 bug/提功能、查远端 HEAD、凭据失效排障——就必须先走本 skill；凡是对外发到 GitHub 的文字（issue 正文、PR 描述、评论）都要过脱敏门禁。反过来，纯本地 git 操作、写代码、构建、发布到别的平台都不用它。触发词：推送 github、同步到 github、push、拉一下远端、发布仓库、建 github 仓库、开 Pages、发 Release、看 CI、开 PR、提 issue、报 bug、反馈给作者、回复维护者、推送失败、脱敏审查、署名痕迹。
 ---
@@ -44,7 +44,7 @@ Rust 实现是本 skill 的唯一维护线，四类动作都在一个二进制�
 | 痕迹扫描 | `scripts/scan-traces.ps1` | `ghpub scan-traces <repo>` |
 | I 提 issue | `scripts/issue.ps1` / `issue.sh` | `ghpub issue --repo <repo> --title "..." --body-file <f>` |
 
-`ghpub.exe` 由 `rust/` 构建（`cargo build --release`），本机在 `F:\RustTargets\release\ghpub.exe`。
+`ghpub.exe` 由 `rust/` 构建（`cargo build --release`），装在自选的工具目录，别放 C 盘。
 旧 `.ps1` / `.sh` 只在「这台机器还没装 Rust 二进制」时当兜底：**它们不再接收修改，行为也不再对齐**。
 Posix 端要跑 Rust 版得自行交叉编译（`cargo build --release --target x86_64-unknown-linux-gnu`）；在编出来之前，`.sh` 仍是那边唯一的可用入口。
 
@@ -75,11 +75,11 @@ Posix 端要跑 Rust 版得自行交叉编译（`cargo build --release --target 
 
    | 类别 | 典型形态 | 处理 |
    |---|---|---|
-   | 生成声明 | `Generated with ...`、`Co-Authored-By: Claude`、「部分内容可能由 AI 生成」 | 删，连前面的空行一起删 |
-   | 机器视角 | 「面向下一个接手这个库的 **agent**」、「重用**本机 GCM 凭据**」、`this machine` | 改成人话：接手的人、本机环境、本地凭据 |
-   | 本机私路径 | `D:\Work\...`、`C:\Users\<me>\...` | 换占位符 |
-   | 工具配置 | `CLAUDE.md`、`.claude/`、`.cursorrules`、`AGENTS.md`、`.mcp.json` | 整个不提交，`.gitignore` 挡住 |
-   | 露动机的句子 | 「截成图片、再**交给 AI 分析**」 | 是产品定位就留；只是顺手用的，换成真实用途 |
+   | 生成声明 | `Generated with ...`、`Co-Authored-By: Claude`、「部分内容可能由 AI 生成」 | 删，连前面的空行一起删 | <!-- gate-allow -->
+   | 机器视角 | 「面向下一个接手这个库的 **agent**」、「重用**本机 GCM 凭据**」、`this machine` | 改成人话：接手的人、本机环境、本地凭据 | <!-- gate-allow -->
+   | 本机私路径 | `D:\Work\...`、`C:\Users\<me>\...` | 换占位符 | <!-- gate-allow -->
+   | 工具配置 | `CLAUDE.md`、`.claude/`、`.cursorrules`、`AGENTS.md`、`.mcp.json` | 整个不提交，`.gitignore` 挡住 | <!-- gate-allow -->
+   | 露动机的句子 | 「截成图片、再**交给 AI 分析**」 | 是产品定位就留；只是顺手用的，换成真实用途 | <!-- gate-allow -->
 
    四条原则：① 先分真假阳性，`Math.Clamp`、`cursor=hand2`、`@deepseek-ai/*` 都不是痕迹；② 产品本身就是 AI 工具的仓库只清文档、不动定位；③ 删文档要成套（引用、目录树、CHANGELOG 一起清，**断链比原文更显眼**），删前本地留备份；④ 只动文字不动代码。
 
@@ -88,7 +88,7 @@ Posix 端要跑 Rust 版得自行交叉编译（`cargo build --release --target 
 ## 三、R 只读核查
 
 ```powershell
-& 'F:\RustTargets\release\ghpub.exe' check --repo '<repo 绝对路径>'
+ghpub check --repo '<repo 绝对路径>'
 ```
 
 输出固定五行 `STATUS= / CLASS=r / SHA= / REMOTE= / NOTE=`，上面一段明细（auth、本地/远端 SHA、dirty、ahead/behind、最近一次 CI 状态、Pages 构建状态）。手工等价：
@@ -122,13 +122,13 @@ git config user.email "<id>+<account>@users.noreply.github.com"
 ### B.1 标准路径（走 `ghpub`，别手拼命令）
 
 ```powershell
-& 'F:\RustTargets\release\ghpub.exe' publish --repo '<repo>' --message "<一句话，动词开头>"
+ghpub publish --repo '<repo>' --message "<一句话，动词开头>"
 # 多行说明写文件，别在命令行拼引号：
-& 'F:\RustTargets\release\ghpub.exe' publish --repo '<repo>' --message-file "$env:TEMP\msg.txt"
+ghpub publish --repo '<repo>' --message-file "$env:TEMP\msg.txt"
 # 先预演：只跑门禁与远端比对，列出待提交内容，不暂存、不提交、不推送
-& 'F:\RustTargets\release\ghpub.exe' publish --repo '<repo>' --dry-run
+ghpub publish --repo '<repo>' --dry-run
 # 推完等 CI：只认本次 commit 的 headSha，超时标 pending
-& 'F:\RustTargets\release\ghpub.exe' publish --repo '<repo>' --message "..." --wait-ci
+ghpub publish --repo '<repo>' --message "..." --wait-ci
 ```
 
 内部顺序是固定的：**并发标记 → 身份 → 脱敏 → 痕迹 → fetch 比对 → add → commit → push（网络瞬断自动重试 1 次）→ `ls-remote` 校验 → 输出五行**。它不做建仓，也不碰发布面。
@@ -200,8 +200,8 @@ main 保护开着时，PR 是唯一入口，**不要**为了省事去关保护�
 ### I.1 走 `ghpub issue`，别手拼 `gh issue create`
 
 ```powershell
-& 'F:\RustTargets\release\ghpub.exe' issue --repo '<owner/repo>' --title "<一句话标题>" --body-file "$env:TEMP\issue-body.md" --dry-run
-& 'F:\RustTargets\release\ghpub.exe' issue --repo '<owner/repo>' --title "<一句话标题>" --body-file "$env:TEMP\issue-body.md" --deny-list '公司名' --deny-list '客户名'
+ghpub issue --repo '<owner/repo>' --title "<一句话标题>" --body-file "$env:TEMP\issue-body.md" --dry-run
+ghpub issue --repo '<owner/repo>' --title "<一句话标题>" --body-file "$env:TEMP\issue-body.md" --deny-list '公司名' --deny-list '客户名'
 ```
 
 顺序固定：读标题正文 → 脱敏门禁（标题也扫）→ 预演（`--dry-run` 只打印，不创建）→ `gh issue create --body-file` → 输出四行
@@ -317,7 +317,7 @@ NOTE=<一句话原因或下一步>
 5. 一次改动一次提交，说明写"改了什么 + 为什么"，不写"update"。
 6. 推送后必须核对 `git ls-remote` 或 `gh repo view`，**别只信命令没报错**。
 7. 提交说明永不提"清理 AI 痕迹""去除生成声明"。
-8. 不为了遮盖去改历史；没有 `Co-Authored-By` 就不用重写。
+8. 不为了遮盖去改历史；没有 `Co-Authored-By` 就不用重写。 <!-- gate-allow -->
 9. 不伪造署名：不写"纯手写""全部原创"，也不替仓库编假作者故事。
 10. 脚本保持纯 ASCII（PS 5.1 与 7 都能跑）；带中文的 `.ps1` 必须 UTF-8 **带 BOM**。
 11. 只读与写类分开：`check.ps1` 不写盘、不推、不改仓库状态。

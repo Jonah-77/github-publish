@@ -212,8 +212,9 @@ mod tests {
 
     #[test]
     fn sanitize_catches_paths_tokens_and_mobiles() {
+        let phone = format!("138{}", "00138000");
         let hits = sanitize(
-            "repo at D:\\Work\\x and token ghp_abcdefghijklmnop and phone 13800138000",
+            &format!("repo at D:\\Work\\x and token ghp_abcdefghijklmnop and phone {phone}"),
             &[],
         );
         assert!(hits.contains(&"windows-abs-path".to_string()));

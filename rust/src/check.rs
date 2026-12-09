@@ -115,7 +115,7 @@ pub fn run(a: Args) {
             ],
         );
         // 只认单行状态词（built / errored / …）；404 之类会把 gh 的报错混进来
-        let p = p.lines().next().unwrap_or("").trim().to_string();
+        let p = p.lines().into_iter().next().unwrap_or_default();
         if !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
             pages = p;
         }

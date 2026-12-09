@@ -5,9 +5,9 @@
 > 以后这个仓库的任何改动都只走 Rust。
 
 ```powershell
-$env:CARGO_HOME='D:\Programs\RustDev\cargo'; $env:RUSTUP_HOME='D:\Programs\RustDev\rustup'
+$env:CARGO_HOME='<cargo home>'; $env:RUSTUP_HOME='<rustup home>'
 cargo build --release --manifest-path rust\Cargo.toml     # 产物 ghpub.exe
-& 'F:\RustTargets\release\ghpub.exe' check --repo D:\work\screenshot-tool
+ghpub check --repo <repo>
 ```
 
 实现结构：`tool.rs`（git/gh 调用 + 五行契约）、`gates.rs`（脱敏 + 痕迹扫描）、`check.rs`、`publish.rs`、`issue.rs`。
